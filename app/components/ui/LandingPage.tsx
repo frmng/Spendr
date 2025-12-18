@@ -1,10 +1,16 @@
 import { Link, useLocation, useNavigate } from "react-router"
-import { User, Calendar as CalendarIcon } from "lucide-react"
+import { User, Calendar as CalendarIcon, Save } from "lucide-react"
 import * as React from "react"
 import { format } from "date-fns"
 import { Wallet } from "lucide-react"
 import { Banknote } from "lucide-react";
 import { TrendingUp } from "lucide-react"
+import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react"
+import { Receipt } from "lucide-react"
+import { Home } from "lucide-react"
+import { Plus } from "lucide-react"
+import { X } from "lucide-react"
+import { useState } from "react"
 
 import {
     NavigationMenu,
@@ -33,6 +39,29 @@ export default function AppNavigation() {
         navigate("/login")
     }
 
+    const [amount, setAmount] = useState("")
+    const [category, setCategory] = useState("Food")
+    const [date, setDate] = useState("")
+    const [note, setNote] = useState("")
+
+    const handleSubmit = (e: React.FormEvent) => {
+        e.preventDefault()
+
+        const expenseData = {
+            amount,
+            category,
+            date,
+            note,
+        }
+
+        console.log(expenseData)
+    }
+
+    const [openExpenseId, setOpenExpenseId] = useState<number | null>(1)
+
+    const [open, setOpen] = useState(false)
+
+
     return (
         <>
             {/* Navigation Bar */}
@@ -51,16 +80,21 @@ export default function AppNavigation() {
                                 <NavigationMenuLink asChild>
                                     <Link
                                         to="/landing"
-                                        className={`${navigationMenuTriggerStyle()} text-lg ${isActive(
+                                        className={`${navigationMenuTriggerStyle()} flex flex-row items-center gap-2 text-lg ${isActive(
                                             "/landing"
                                         )}`}
                                     >
-                                        Dashboard
+                                        <span className="inline-flex items-center">
+                                            <Home className="h-4 w-4 text-black" />
+                                        </span>
+                                        <span>Dashboard</span>
                                     </Link>
                                 </NavigationMenuLink>
                             </NavigationMenuItem>
                         </NavigationMenuList>
                     </NavigationMenu>
+
+
 
                     {/* Calendar + User (Right) */}
                     <div className="flex items-center gap-4 relative">
@@ -105,8 +139,16 @@ export default function AppNavigation() {
                 <div className="bg-white p-6 rounded-lg shadow-lg ">
                     <div className="flex items-center gap-2 mb-4">
                         <Wallet className="h-5 w-5 text-black" />
-                        <h2 className="text-xl font-semibold  align-middle">Today's Budget</h2>
+                        <h2 className="text-xl font-semibold align-middle">Today's Budget</h2>
+                        {/* Right-aligned "+" button */}
+                        <button
+                            onClick={() => setOpen(true)}
+                            className="ml-auto cursor-pointer"
+                        >
+                            <Plus className="h-5 w-5 text-black" />
+                        </button>
                     </div>
+
 
 
                     {/* Budget, Spent, and Remaining on the same line */}
@@ -150,7 +192,7 @@ export default function AppNavigation() {
                         <h2 className="text-xl font-semibold">Weekly Summary</h2>
                     </div>
 
-                    {/* Cards Section (Weekly Budget and Savings side by side) */}
+                    {/* Cards Section (Savings side by side) */}
                     <div className="flex gap-4 mb-4">
                         {/* Weekly Budget Card */}
                         <div className="flex justify-between p-4 bg-gray-100 rounded-lg w-1/2">
@@ -194,6 +236,197 @@ export default function AppNavigation() {
                 </div>
 
             </div>
+
+            {/* Add Expense Section */}
+            <div className="mt-32 max-w-7xl mx-auto px-6">
+                <h1 className="text-4xl font-bold">Add Expense</h1>
+                <p className="text-lg text-muted-foreground mt-2">
+                    Record a new expense.
+                </p>
+            </div>
+
+            {/* Add Expense + Recent Expenses */}
+            <div className="mt-8 mb-8 max-w-7xl mx-auto px-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+                    {/* Add Expense Form */}
+                    <div className="bg-white rounded-lg shadow-lg p-6">
+                        <form className="space-y-6">
+                            {/* Amount & Category */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="text-sm font-medium">Amount (₱)</label>
+                                    <input
+                                        type="number"
+                                        placeholder="0.00"
+                                        className="w-full mt-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-black"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="text-sm font-medium">Category</label>
+                                    <select className="w-full mt-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-black">
+                                        <option>🍔 Food</option>
+                                        <option>🚗 Transport</option>
+                                        <option>💡 Bills</option>
+                                        <option>🛍️ Shopping</option>
+                                        <option>📦 Other</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {/* Date */}
+                            <div>
+                                <label className="text-sm font-medium">Date</label>
+                                <div className="relative">
+                                    <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                    <div className="w-full pl-10 px-3 py-2 border rounded-md bg-white text-sm">
+                                        {today}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Note */}
+                            <div>
+                                <label className="text-sm font-medium">
+                                    Note <span className="text-muted-foreground">(optional)</span>
+                                </label>
+                                <textarea
+                                    placeholder="Add a note..."
+                                    rows={4}
+                                    className="w-full mt-1 px-3 py-2 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-black"
+                                />
+                            </div>
+
+                            <Button className="w-full py-6 text-base">
+                                Add Expense
+                            </Button>
+                        </form>
+                    </div>
+
+                    {/* Recent Expenses */}
+                    <div className="bg-white rounded-lg shadow-lg p-6">
+                        <h2 className="text-xl font-semibold flex items-center gap-2 mb-4">
+                            <Receipt className="h-5 w-5 text-black" />
+                            Recent Expenses
+                        </h2>
+
+                        <div className="space-y-4">
+                            {/* Transportation (Expandable) */}
+                            <div className="border rounded-xl">
+                                {/* Header */}
+                                <button
+                                    onClick={() =>
+                                        setOpenExpenseId(openExpenseId === 1 ? null : 1)
+                                    }
+                                    className="w-full flex items-center justify-between px-5 py-4"
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <span className="text-2xl">🚗</span>
+                                        <span className="text-lg font-medium">Transportation</span>
+                                    </div>
+
+                                    <div className="flex items-center gap-3">
+                                        <span className="text-lg font-semibold">₱220</span>
+                                        {openExpenseId === 1 ? (
+                                            <ChevronUp className="h-5 w-5 text-muted-foreground" />
+                                        ) : (
+                                            <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                                        )}
+                                    </div>
+                                </button>
+
+                                {/* Dropdown Content */}
+                                {openExpenseId === 1 && (
+                                    <div className="px-5 pb-4 space-y-4">
+                                        <p className="italic text-muted-foreground">
+                                            "tric balikan, p2p trinoma balikan"
+                                        </p>
+
+                                        <div className="flex items-center justify-between">
+                                            <span className="px-3 py-1 text-sm rounded-full bg-gray-100">
+                                                Thursday, Dec 18
+                                            </span>
+
+                                            <div className="flex gap-4">
+                                                <Pencil className="h-5 w-5 cursor-pointer hover:text-black" />
+                                                <Trash2 className="h-5 w-5 cursor-pointer text-red-500 hover:text-red-600" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Food (Collapsed) */}
+                            <div className="border rounded-xl px-5 py-4 flex items-center justify-between">
+                                <div className="flex items-center gap-3">
+                                    <span className="text-2xl">🍔</span>
+                                    <span className="text-lg font-medium">Food</span>
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    <span className="text-lg font-semibold">₱50</span>
+                                    <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Budget Settings Modal */}
+                    {open && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+                            <div className="w-full max-w-md bg-white rounded-xl p-6 shadow-lg relative">
+
+                                {/* Close button */}
+                                <button
+                                    onClick={() => setOpen(false)}
+                                    className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+                                >
+                                    <X className="h-5 w-5" />
+                                </button>
+
+                                {/* Header */}
+                                <div className="flex items-center gap-2 mb-1">
+                                    <Wallet className="h-6 w-6 text-black" />
+                                    <h2 className="text-2xl font-bold">Budget Settings</h2>
+                                </div>
+
+                                <p className="text-sm text-gray-500 mb-6">
+                                    Set your daily spending limits
+                                </p>
+
+                                {/* Daily Budget */}
+                                <div className="mb-5">
+                                    <label className="flex items-center gap-2 text-sm font-medium mb-2">
+                                        <CalendarIcon className="h-4 w-4" />
+                                        Daily Budget (₱)
+                                    </label>
+
+                                    <input
+                                        type="number"
+                                        defaultValue={500}
+                                        className="w-full rounded-lg border px-4 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-black"
+                                    />
+
+                                    <p className="mt-2 text-sm text-gray-500">
+                                        Maximum amount you plan to spend each day
+                                    </p>
+                                </div>
+
+                                {/* Save Button */}
+                                <button
+                                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-gray-400 text-white py-3 font-semibold cursor-not-allowed"
+                                >
+                                    <Save className="h-4 w-4" />
+                                    Save Changes
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+
+                </div>
+            </div>
+
         </>
     )
 }

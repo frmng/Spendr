@@ -46,7 +46,7 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-50 to-slate-100 p-4">
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold text-center">Welcome back</CardTitle>
@@ -115,7 +115,7 @@ export default function LoginForm() {
             </div>
 
             <Button 
-              onClick={handleSubmit} 
+              onClick={() => navigate('/landing')}
               className="w-full" 
               disabled={isLoading}
             >
@@ -131,7 +131,7 @@ export default function LoginForm() {
               className="text-blue-600 hover:text-blue-800 font-medium"
             >
               Sign up
-            </button>   
+            </button>     
           </div>
         </CardFooter>
       </Card>

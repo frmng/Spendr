@@ -5,6 +5,7 @@ import { Label } from './label';
 import { Button } from './button';
 import { Alert, AlertDescription } from './alert';
 import { Eye, EyeOff, Mail, Lock, AlertCircle, User } from 'lucide-react';
+import { CircleCheckBig } from 'lucide-react';
 
 import { useNavigate } from "react-router-dom"
 
@@ -19,7 +20,10 @@ export default function SignupForm() {
 
   const navigate = useNavigate()
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [success, setSuccess] = useState("");
+
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError("")
     setIsLoading(true)
@@ -49,16 +53,47 @@ export default function SignupForm() {
       return
     }
 
-    // Simulate API call
-    setTimeout(() => {
-      console.log("Signup attempt:", { name, email, password })
+    try {
+      const res = await fetch("https://localhost:7192/api/Users/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, password })
+      });
+
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.message || "Signup failed")
+      }
+
+      const data = await res.json()
+      console.log("Signup response:", data)
+
+      // Show success message (optional modal or corner popup)
+      setSuccess("Account created successfully! Redirecting to login...")
+
+      // Redirect to login after short delay
+      setTimeout(() => navigate("/login"), 1500)
+    } catch (err: any) {
+      setError(err.message)
+    } finally {
       setIsLoading(false)
-      // navigate("/login")
-    }, 1500)
+    }
   }
+
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-50 to-slate-100 p-4">
+
+      {/* Success alert popup */}
+      {success && (
+        <div className="fixed top-5 right-5 z-50">
+          <div className="bg-green-500 text-white px-4 py-2 rounded shadow-lg animate-slide-in">
+            <CircleCheckBig className="inline-block mr-2 h-5 w-5 text-white" />
+            {success}
+          </div>
+        </div>
+      )}
+
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold text-center">

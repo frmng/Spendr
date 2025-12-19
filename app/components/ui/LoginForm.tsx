@@ -4,25 +4,33 @@ import { Input } from './input';
 import { Label } from './label';
 import { Button } from './button';
 import { Alert, AlertDescription } from './alert';
-import { Eye, EyeOff, Mail, Lock, AlertCircle, User } from 'lucide-react';
+import { Eye, EyeOff, Mail, Lock, AlertCircle } from 'lucide-react';
+import { CircleCheckBig } from 'lucide-react';
+import { useNavigate } from "react-router-dom";
 
-import { useNavigate } from "react-router-dom"
+interface LoginResponse {
+  id: number;
+  name: string;
+  email: string;
+  token: string;
+}
 
 export default function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccess('');
     setIsLoading(true);
 
-    // Basic validation
     if (!email || !password) {
       setError('Please fill in all fields');
       setIsLoading(false);
@@ -35,18 +43,52 @@ export default function LoginForm() {
       return;
     }
 
-    // Simulate API call
-    setTimeout(() => {
-      // Replace this with your actual authentication logic
-      console.log('Login attempt:', { email, password });
+    try {
+      const res = await fetch('https://localhost:7192/api/Users/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || 'Login failed');
+      }
+
+      const data: LoginResponse = await res.json();
+
+      // Save token
+      localStorage.setItem('token', data.token);
+
+      // Show toast
+      setSuccess('Login successful! Redirecting...');
+
+      // Hide toast and redirect
+      setTimeout(() => {
+        setSuccess('');
+        navigate('/landing');
+      }, 2000);
+
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
       setIsLoading(false);
-      // On success, redirect using React Router
-      // navigate('/dashboard');
-    }, 1500);
+    }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-50 to-slate-100 p-4">
+    <div className="min-h-screen flex items-center justify-center bg-linear-to-br from-slate-50 to-slate-100 p-4 relative">
+
+      {/* Toast popup in corner */}
+      {success && (
+        <div className="fixed top-5 right-5 z-50">
+          <div className="bg-green-500 text-white px-4 py-2 rounded shadow-lg animate-slide-in">
+            <CircleCheckBig className="inline-block mr-2 h-5 w-5 text-white" />
+            {success}
+          </div>
+        </div>
+      )}
+
       <Card className="w-full max-w-md shadow-lg">
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold text-center">Welcome back</CardTitle>
@@ -54,6 +96,7 @@ export default function LoginForm() {
             Enter your credentials to access your account
           </CardDescription>
         </CardHeader>
+
         <CardContent>
           <div className="space-y-4">
             {error && (
@@ -93,11 +136,7 @@ export default function LoginForm() {
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 pr-10"
                   disabled={isLoading}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      handleSubmit(e);
-                    }
-                  }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') handleSubmit(e); }}
                 />
                 <button
                   type="button"
@@ -105,24 +144,21 @@ export default function LoginForm() {
                   className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
                   disabled={isLoading}
                 >
-                  {showPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
 
-            <Button 
-              onClick={() => navigate('/landing')}
-              className="w-full" 
+            <Button
+              onClick={handleSubmit}
+              className="w-full"
               disabled={isLoading}
             >
               {isLoading ? 'Signing in...' : 'Sign in'}
             </Button>
           </div>
         </CardContent>
+
         <CardFooter className="flex flex-col space-y-4">
           <div className="text-sm text-center text-slate-600">
             Don't have an account?{' '}
@@ -131,7 +167,7 @@ export default function LoginForm() {
               className="text-blue-600 hover:text-blue-800 font-medium"
             >
               Sign up
-            </button>     
+            </button>
           </div>
         </CardFooter>
       </Card>

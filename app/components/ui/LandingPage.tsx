@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router"
 import { User, Calendar as CalendarIcon, Save } from "lucide-react"
 import * as React from "react"
-import { format } from "date-fns"
+import { format, set } from "date-fns"
 import { Wallet } from "lucide-react"
 import { Banknote } from "lucide-react";
 import { TrendingUp } from "lucide-react"
@@ -10,6 +10,7 @@ import { Receipt } from "lucide-react"
 import { Home } from "lucide-react"
 import { Plus } from "lucide-react"
 import { X } from "lucide-react"
+import { CircleCheckBig } from "lucide-react"
 import { useState } from "react"
 
 import {
@@ -26,6 +27,7 @@ export default function AppNavigation() {
     const location = useLocation()
     const navigate = useNavigate()
     const [isDropdownOpen, setIsDropdownOpen] = React.useState(false)
+    const [success, setSuccess] = useState("")
 
     // Get today's date
     const today = format(new Date(), "MM/dd/yy")
@@ -36,34 +38,85 @@ export default function AppNavigation() {
             : "no-underline"
 
     const handleLogout = () => {
-        navigate("/login")
-    }
+        const confirmLogout = window.confirm("Do you really want to logout?");
+        if (!confirmLogout) return;
+
+        localStorage.removeItem("token");
+
+        setSuccess("Logged out successfully!");
+
+        // Hide popup and redirect after 2 seconds
+        setTimeout(() => {
+            setSuccess("");
+            navigate("/login");
+        }, 2000);
+    };
+
 
     const [amount, setAmount] = useState("")
     const [category, setCategory] = useState("Food")
     const [date, setDate] = useState("")
     const [note, setNote] = useState("")
-
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault()
 
-        const expenseData = {
-            amount,
-            category,
-            date,
-            note,
-        }
-
+        const expenseData = { amount, category, date, note }
         console.log(expenseData)
     }
 
     const [openExpenseId, setOpenExpenseId] = useState<number | null>(1)
 
     const [open, setOpen] = useState(false)
+    const [showLogoutModal, setShowLogoutModal] = useState(false);
 
 
     return (
         <>
+            {/* Logout Success Popup */}
+            {success && (
+                <div className="fixed top-20 right-5 z-50">
+                    <div className="bg-green-500 text-white px-4 py-2 rounded shadow-lg flex items-center animate-slide-in">
+                        <CircleCheckBig className="inline-block mr-2 h-5 w-5 text-white" />
+                        {success}
+                    </div>
+                </div>
+            )}
+
+            {/* Logout Confirmation Modal */}
+            {showLogoutModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+                    <div className="bg-white rounded-xl p-6 shadow-lg w-80">
+                        <h2 className="text-lg font-bold mb-4">Confirm Logout</h2>
+                        <p className="mb-6">Do you really want to logout?</p>
+                        <div className="flex justify-end gap-4">
+                            <button
+                                className="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
+                                onClick={() => setShowLogoutModal(false)}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                className="px-4 py-2 bg-black text-white rounded hover:bg-black/80"
+                                onClick={() => {
+                                    localStorage.removeItem("token");
+                                    setShowLogoutModal(false);
+                                    setSuccess("Logged out successfully!");
+
+                                    // Ensure popup shows on top
+                                    setTimeout(() => {
+                                        setSuccess("");
+                                        navigate("/login");
+                                    }, 2000);
+                                }}
+                            >
+                                Logout
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+
             {/* Navigation Bar */}
             <div className="fixed top-0 left-0 right-0 z-50 shadow-md bg-white h-20">
                 <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
@@ -80,13 +133,9 @@ export default function AppNavigation() {
                                 <NavigationMenuLink asChild>
                                     <Link
                                         to="/landing"
-                                        className={`${navigationMenuTriggerStyle()} flex flex-row items-center gap-2 text-lg ${isActive(
-                                            "/landing"
-                                        )}`}
+                                        className={`${navigationMenuTriggerStyle()} flex flex-row items-center gap-2 text-lg ${isActive("/landing")}`}
                                     >
-                                        <span className="inline-flex items-center">
-                                            <Home className="h-4 w-4 text-black" />
-                                        </span>
+                                        <Home className="h-4 w-4 text-black" />
                                         <span>Dashboard</span>
                                     </Link>
                                 </NavigationMenuLink>
@@ -94,17 +143,13 @@ export default function AppNavigation() {
                         </NavigationMenuList>
                     </NavigationMenu>
 
-
-
                     {/* Calendar + User (Right) */}
                     <div className="flex items-center gap-4 relative">
-                        {/* Static Date Display */}
                         <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground border px-3 py-1 rounded-md bg-black/5">
                             <CalendarIcon className="h-4 w-4" />
                             {today}
                         </div>
 
-                        {/* User Icon with Dropdown */}
                         <div className="relative">
                             <User
                                 className="h-6 w-6 cursor-pointer text-muted-foreground hover:text-foreground transition-colors"
@@ -114,7 +159,7 @@ export default function AppNavigation() {
                                 <div className="absolute right-0 mt-2 w-32 bg-white border rounded-md shadow-lg z-50">
                                     <button
                                         className="w-full text-left px-4 py-2 hover:bg-gray-100"
-                                        onClick={handleLogout}
+                                        onClick={() => setShowLogoutModal(true)}
                                     >
                                         Logout
                                     </button>

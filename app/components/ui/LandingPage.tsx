@@ -11,7 +11,10 @@ import { Home } from "lucide-react"
 import { Plus } from "lucide-react"
 import { X } from "lucide-react"
 import { CircleCheckBig } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { getDailyBudget } from "../../services/budget";
+import { getUserIdFromToken } from "../../services/auth"; 
+
 
 import {
     NavigationMenu,
@@ -68,6 +71,23 @@ export default function AppNavigation() {
 
     const [open, setOpen] = useState(false)
     const [showLogoutModal, setShowLogoutModal] = useState(false);
+    const [dailyBudget, setDailyBudget] = useState<number>(0);
+
+    useEffect(() => {
+        const userId = getUserIdFromToken();
+        if (!userId) {
+            console.error("No userId found in token");
+            return;
+        }
+
+        getDailyBudget(userId)
+            .then((budget) => {
+                console.log("Fetched daily budget:", budget);
+                setDailyBudget(budget);
+            })
+            .catch((err: Error) => console.error(err));
+    }, []);
+
 
 
     return (
@@ -200,7 +220,9 @@ export default function AppNavigation() {
                     <div className="flex justify-between text-lg mb-4">
                         <div>
                             <p className="text-sm text-muted-foreground">BUDGET</p>
-                            <p className="font-bold text-2xl">₱500</p>
+                            <p className="font-bold text-2xl">
+                                ₱{dailyBudget.toLocaleString()}
+                            </p>
                         </div>
                         <div>
                             <p className="text-sm text-muted-foreground">SPENT</p>

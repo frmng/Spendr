@@ -42,3 +42,16 @@ export const loginUser = async (data: LoginFormData) => {
 
     return response.json();;
 }
+
+export const getUserIdFromToken = (): string | null => {
+    const token = localStorage.getItem("token");
+    if (!token) return null;
+
+    try {
+        const payload = JSON.parse(atob(token.split(".")[1]));
+        return payload.sub; // 'sub' is the user ID based on your JWT
+    } catch (err) {
+        console.error("Invalid token", err);
+        return null;
+    }
+};

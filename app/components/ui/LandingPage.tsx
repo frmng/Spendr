@@ -14,6 +14,8 @@ import { CircleCheckBig } from "lucide-react"
 import { useEffect, useState } from "react"
 import { getDailyBudget, updateDailyBudget } from "../../services/budget"
 import { getUserIdFromToken } from "../../services/auth"
+import { addExpense } from "../../services/expense";
+import type { CreateExpenseData } from "../../services/expense";
 
 
 import {
@@ -56,16 +58,49 @@ export default function AppNavigation() {
     };
 
 
-    const [amount, setAmount] = useState("")
-    const [category, setCategory] = useState("Food")
-    const [date, setDate] = useState("")
+    const [amount, setAmount] = useState<string>("");
+    const [category, setCategory] = useState("🍔 Food");
+    const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
     const [note, setNote] = useState("")
-    const handleSubmit = (e: React.FormEvent) => {
-        e.preventDefault()
+    const [loading, setLoading] = useState(false);
 
-        const expenseData = { amount, category, date, note }
-        console.log(expenseData)
-    }
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!amount) return;
+
+        const userId = getUserIdFromToken();
+        if (!userId) return alert("User not found");
+
+        setLoading(true);
+        try {
+            const data: CreateExpenseData = {
+                userId,
+                amount: Number(amount),
+                category,
+                date,
+                note,
+            };
+            const res = await addExpense(data);
+
+            // Show success popup
+            setSuccess("Expense added successfully!");
+
+            // Hide popup automatically after 3 seconds
+            setTimeout(() => setSuccess(""), 3000);
+
+            // Reset form fields
+            setAmount("");
+            setCategory("🍔 Food");
+            setNote("");
+
+            console.log(res);
+        } catch (err: any) {
+            console.error(err);
+            alert(err.message || "Failed to add expense");
+        } finally {
+            setLoading(false);
+        }
+    };
 
     const [openExpenseId, setOpenExpenseId] = useState<number | null>(1)
 
@@ -290,7 +325,7 @@ export default function AppNavigation() {
                         <h2 className="text-xl font-semibold">Weekly Summary</h2>
                     </div>
 
-                    {/* Cards Section (Savings side by side) */}
+                    {/* Cards Section (Weekly Budget & Savings) */}
                     <div className="flex gap-4 mb-4">
                         {/* Weekly Budget Card */}
                         <div className="flex justify-between p-4 bg-gray-100 rounded-lg w-1/2">
@@ -299,7 +334,8 @@ export default function AppNavigation() {
                                     <Banknote className="h-6 w-6 text-muted-foreground" />
                                     <p className="text-sm text-muted-foreground">WEEKLY BUDGET</p>
                                 </div>
-                                <p className="font-bold text-3xl">₱3,500</p>
+                                {/* Multiply dailyBudget by 7 */}
+                                <p className="font-bold text-3xl">₱{dailyBudget * 7}</p>
                             </div>
                         </div>
 
@@ -312,8 +348,6 @@ export default function AppNavigation() {
                                 </div>
                                 <p className="font-bold text-3xl text-green-500">+₱3,400</p>
                             </div>
-                            <div>
-                            </div>
                         </div>
                     </div>
 
@@ -323,15 +357,19 @@ export default function AppNavigation() {
                             <p className="text-sm text-muted-foreground">Spent: ₱100</p>
                         </div>
                         <div className="flex items-center">
-                            <p className="font-small text-sm">3% used</p>
+                            <p className="font-small text-sm">{Math.round((100 / (dailyBudget * 7)) * 100)}% used</p>
                         </div>
                     </div>
 
                     {/* Progress Bar */}
                     <div className="bg-green-200 h-2 rounded-full mb-4">
-                        <div className="bg-green-500 h-full" style={{ width: "20%" }}></div>
+                        <div
+                            className="bg-green-500 h-full"
+                            style={{ width: `${Math.min((100 / (dailyBudget * 7)) * 100, 100)}%` }}
+                        ></div>
                     </div>
                 </div>
+
 
             </div>
 
@@ -349,7 +387,7 @@ export default function AppNavigation() {
 
                     {/* Add Expense Form */}
                     <div className="bg-white rounded-lg shadow-lg p-6">
-                        <form className="space-y-6">
+                        <form className="space-y-6" onSubmit={handleSubmit}>
                             {/* Amount & Category */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
@@ -357,13 +395,18 @@ export default function AppNavigation() {
                                     <input
                                         type="number"
                                         placeholder="0.00"
+                                        value={amount}
+                                        onChange={(e) => setAmount(e.target.value)}
                                         className="w-full mt-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-black"
                                     />
                                 </div>
-
                                 <div>
                                     <label className="text-sm font-medium">Category</label>
-                                    <select className="w-full mt-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-black">
+                                    <select
+                                        value={category}
+                                        onChange={(e) => setCategory(e.target.value)}
+                                        className="w-full mt-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-black"
+                                    >
                                         <option>🍔 Food</option>
                                         <option>🚗 Transport</option>
                                         <option>💡 Bills</option>
@@ -376,29 +419,30 @@ export default function AppNavigation() {
                             {/* Date */}
                             <div>
                                 <label className="text-sm font-medium">Date</label>
-                                <div className="relative">
-                                    <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                                    <div className="w-full pl-10 px-3 py-2 border rounded-md bg-white text-sm">
-                                        {today}
-                                    </div>
-                                </div>
+                                <input
+                                    type="date"
+                                    value={date}
+                                    onChange={(e) => setDate(e.target.value)}
+                                    className="w-full mt-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-black"
+                                />
                             </div>
 
                             {/* Note */}
                             <div>
-                                <label className="text-sm font-medium">
-                                    Note <span className="text-muted-foreground">(optional)</span>
-                                </label>
+                                <label className="text-sm font-medium">Note <span className="text-muted-foreground">(optional)</span></label>
                                 <textarea
                                     placeholder="Add a note..."
                                     rows={4}
+                                    value={note}
+                                    onChange={(e) => setNote(e.target.value)}
                                     className="w-full mt-1 px-3 py-2 border rounded-md resize-none focus:outline-none focus:ring-2 focus:ring-black"
                                 />
                             </div>
 
-                            <Button className="w-full py-6 text-base">
-                                Add Expense
-                            </Button>
+                            <button type="submit" className="w-full py-2 text-base bg-black text-white rounded-lg">
+                                {loading ? "Adding..." : "Add Expense"}
+                            </button>
+                            {success && <p className="text-green-500 mt-2">{success}</p>}
                         </form>
                     </div>
 
@@ -409,11 +453,20 @@ export default function AppNavigation() {
                             Recent Expenses
                         </h2>
 
-                        <div className="space-y-4">
-                            {/* Transportation (Expandable) */}
-                            <div className="border rounded-xl">
-                                {/* Header */}
-                                <button
+                        {/* Placeholder for no expenses */}
+                        <div className="flex flex-col items-center justify-center h-64">
+                            <Receipt className="h-12 w-12 text-gray-400 mb-4" />
+                            <p className="text-lg font-medium mb-2">No expenses yet</p>
+                            <p className="text-sm text-gray-500">
+                                Add your first expense to get started
+                            </p>
+                        </div>
+
+                        {/* <div className="space-y-4"> */}
+                        {/* Transportation (Expandable) */}
+                        {/* <div className="border rounded-xl"> */}
+                        {/* Header */}
+                        {/* <button
                                     onClick={() =>
                                         setOpenExpenseId(openExpenseId === 1 ? null : 1)
                                     }
@@ -432,10 +485,10 @@ export default function AppNavigation() {
                                             <ChevronDown className="h-5 w-5 text-muted-foreground" />
                                         )}
                                     </div>
-                                </button>
+                                </button> */}
 
-                                {/* Dropdown Content */}
-                                {openExpenseId === 1 && (
+                        {/* Dropdown Content */}
+                        {/* {openExpenseId === 1 && (
                                     <div className="px-5 pb-4 space-y-4">
                                         <p className="italic text-muted-foreground">
                                             "tric balikan, p2p trinoma balikan"
@@ -453,10 +506,10 @@ export default function AppNavigation() {
                                         </div>
                                     </div>
                                 )}
-                            </div>
+                            </div> */}
 
-                            {/* Food (Collapsed) */}
-                            <div className="border rounded-xl px-5 py-4 flex items-center justify-between">
+                        {/* Food (Collapsed) */}
+                        {/* <div className="border rounded-xl px-5 py-4 flex items-center justify-between">
                                 <div className="flex items-center gap-3">
                                     <span className="text-2xl">🍔</span>
                                     <span className="text-lg font-medium">Food</span>
@@ -466,7 +519,7 @@ export default function AppNavigation() {
                                     <ChevronDown className="h-5 w-5 text-muted-foreground" />
                                 </div>
                             </div>
-                        </div>
+                        </div> */}
                     </div>
 
                     {/* Budget Settings Modal */}

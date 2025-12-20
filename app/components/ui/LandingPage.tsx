@@ -8,12 +8,12 @@ import { TrendingUp } from "lucide-react"
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react"
 import { Receipt } from "lucide-react"
 import { Home } from "lucide-react"
-import { Plus } from "lucide-react"
+import { Settings } from "lucide-react"
 import { X } from "lucide-react"
 import { CircleCheckBig } from "lucide-react"
 import { useEffect, useState } from "react"
-import { getDailyBudget } from "../../services/budget";
-import { getUserIdFromToken } from "../../services/auth"; 
+import { getDailyBudget, updateDailyBudget } from "../../services/budget"
+import { getUserIdFromToken } from "../../services/auth"
 
 
 import {
@@ -88,6 +88,37 @@ export default function AppNavigation() {
             .catch((err: Error) => console.error(err));
     }, []);
 
+    const [dailyBudgetInput, setDailyBudgetInput] = useState("");
+    const [error, setError] = useState("");
+
+    // handleUpdateBudget
+    const handleUpdateBudget = async () => {
+        if (!dailyBudgetInput || Number(dailyBudgetInput) <= 0) return;
+
+        try {
+            const userId = getUserIdFromToken();
+            if (!userId) throw new Error("User not logged in");
+
+            const updated = await updateDailyBudget({
+                userId,
+                dailyBudget: Number(dailyBudgetInput),
+            });
+
+            console.log("Budget updated:", updated);
+            setDailyBudget(updated.budget.dailyBudget);
+
+            // Show success message temporarily
+            setSuccess("Budget updated successfully!");
+            setOpen(false); // close modal
+
+            // Clear success after 2 seconds
+            setTimeout(() => setSuccess(""), 2000);
+
+        } catch (err: any) {
+            console.error(err);
+            setError(err.message || "Failed to update budget");
+        }
+    };
 
 
     return (
@@ -210,7 +241,7 @@ export default function AppNavigation() {
                             onClick={() => setOpen(true)}
                             className="ml-auto cursor-pointer"
                         >
-                            <Plus className="h-5 w-5 text-black" />
+                            <Settings className="h-5 w-5 text-black" />
                         </button>
                     </div>
 
@@ -470,9 +501,12 @@ export default function AppNavigation() {
 
                                     <input
                                         type="number"
-                                        defaultValue={500}
+                                        value={dailyBudgetInput}
+                                        onChange={(e) => setDailyBudgetInput(e.target.value)}
                                         className="w-full rounded-lg border px-4 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-black"
+                                        placeholder="0"
                                     />
+
 
                                     <p className="mt-2 text-sm text-gray-500">
                                         Maximum amount you plan to spend each day
@@ -481,11 +515,19 @@ export default function AppNavigation() {
 
                                 {/* Save Button */}
                                 <button
-                                    className="w-full flex items-center justify-center gap-2 rounded-lg bg-gray-400 text-white py-3 font-semibold cursor-not-allowed"
+                                    disabled={!dailyBudgetInput || Number(dailyBudgetInput) <= 0}
+                                    onClick={handleUpdateBudget}
+                                    className={`w-full flex items-center justify-center gap-2 rounded-lg py-3 font-semibold
+    ${!dailyBudgetInput || Number(dailyBudgetInput) <= 0
+                                            ? "bg-gray-400 cursor-not-allowed text-white"
+                                            : "bg-black text-white hover:bg-black/80"
+                                        }`}
                                 >
                                     <Save className="h-4 w-4" />
                                     Save Changes
                                 </button>
+
+
                             </div>
                         </div>
                     )}

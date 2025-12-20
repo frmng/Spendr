@@ -59,11 +59,32 @@ export const getDailyBudget = async (userId: string): Promise<number> => {
       method: "GET",
       headers: getAuthHeaders(),
     }
-  );    
+  );
 
   if (!response.ok) {
     throw new Error("Failed to fetch daily budget");
   }
 
   return response.json();
+};
+
+export interface UpdateBudgetRequest {
+  userId: string;
+  dailyBudget: number;
+}
+
+export const updateDailyBudget = async (data: UpdateBudgetRequest) => {
+  const response = await fetch(`${API_BASE_URL}`, {
+    method: "PUT",
+    headers: getAuthHeaders(),
+    body: JSON.stringify(data),
+  });
+
+  if (!response.ok) {
+    const text = await response.text();
+    throw new Error(text || "Failed to update budget");
+  }
+
+  const text = await response.text();
+  return text ? JSON.parse(text) : null; // safe parsing
 };

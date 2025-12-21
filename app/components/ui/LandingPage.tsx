@@ -4,7 +4,7 @@ import * as React from "react"
 import { format, set } from "date-fns"
 import { Wallet } from "lucide-react"
 import { Banknote } from "lucide-react";
-import { TrendingUp } from "lucide-react"
+import { TrendingUp, TrendingDown } from "lucide-react"
 import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react"
 import { Receipt } from "lucide-react"
 import { Home } from "lucide-react"
@@ -13,9 +13,11 @@ import { X } from "lucide-react"
 import { CircleCheckBig } from "lucide-react"
 import { useEffect, useState } from "react"
 import { getDailyBudget, updateDailyBudget } from "../../services/budget"
-import { getUserIdFromToken } from "../../services/auth"
-import { addExpense } from "../../services/expense";
+import { AUTH_API_URL, getUserIdFromToken } from "../../services/auth"
+import { addExpense, updateExpense, deleteExpense } from "../../services/expense";
 import type { CreateExpenseData } from "../../services/expense";
+import { getExpenses } from "../../services/expense";
+import type { Expense } from "../../services/expense";
 
 
 import {
@@ -55,6 +57,47 @@ export default function AppNavigation() {
             setSuccess("");
             navigate("/login");
         }, 2000);
+    };
+
+    // In your component
+    const [userName, setUserName] = useState<string>("");
+
+    // Fetch user info on mount
+    useEffect(() => {
+        const fetchUser = async () => {
+            const userId = getUserIdFromToken(); // <-- get the ID here
+            if (!userId) return; // exit if no user ID
+
+            try {
+                const res = await fetch(`${AUTH_API_URL}/${userId}`, {
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                });
+                if (!res.ok) throw new Error("Failed to fetch user info");
+                const data = await res.json();
+                setUserName(data.name); // set user name
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
+        fetchUser();
+    }, []);
+
+    // Helper to get start (Monday) and end (Sunday) of current week
+    const getCurrentWeekRange = (): string => {
+        const now = new Date();
+        const dayOfWeek = now.getDay();
+
+        const monday = new Date(now);
+        monday.setDate(now.getDate() - ((dayOfWeek + 6) % 7)); // Monday
+
+        const sunday = new Date(monday);
+        sunday.setDate(monday.getDate() + 6); // Sunday
+
+        const options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
+        return `${monday.toLocaleDateString("en-US", options)} - ${sunday.toLocaleDateString("en-US", options)}`;
     };
 
 
@@ -155,6 +198,122 @@ export default function AppNavigation() {
         }
     };
 
+    const [expenses, setExpenses] = useState<Expense[]>([]);
+
+    const fetchExpenses = async () => {
+        const userId = getUserIdFromToken();
+        if (!userId) return;
+
+        try {
+            const data = await getExpenses(userId);
+            setExpenses(data);
+        } catch (err) {
+            console.error(err);
+        }
+    };
+
+    useEffect(() => {
+        fetchExpenses();
+    }, []);
+
+    const expenseHandleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!amount) return
+
+        const userId = getUserIdFromToken()
+        if (!userId) return alert("User not found")
+
+        setLoading(true)
+
+        try {
+            if (editingExpenseId) {
+                // UPDATE
+                await updateExpense({
+                    id: editingExpenseId,
+                    amount: Number(amount),
+                    category,
+                    date,
+                    note,
+                })
+
+                setSuccess("Expense updated successfully!")
+            } else {
+                // ADD
+                await addExpense({
+                    userId,
+                    amount: Number(amount),
+                    category,
+                    date,
+                    note,
+                })
+
+                setSuccess("Expense added successfully!")
+            }
+
+            // reset
+            setAmount("")
+            setCategory("🍔 Food")
+            setDate(new Date().toISOString().split("T")[0])
+            setNote("")
+            setEditingExpenseId(null)
+
+            await fetchExpenses()
+            setTimeout(() => setSuccess(""), 3000)
+
+        } catch (err: any) {
+            alert(err.message || "Operation failed")
+        } finally {
+            setLoading(false)
+        }
+    }
+
+
+    // Helper to map categories to emojis
+    const getEmoji = (category: string) => {
+        switch (category) {
+            case "Food": return "🍔";
+            case "Transport": return "🚗";
+            case "Bills": return "💡";
+            case "Shopping": return "🛍️";
+            default: return "";
+        }
+    };
+
+    // Calculate total spent
+    const totalSpent = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+
+    // Calculate remaining budget
+    const remaining = dailyBudget - totalSpent;
+
+    // Calculate progress in percent
+    const progressPercent = dailyBudget > 0 ? Math.min((totalSpent / dailyBudget) * 100, 100) : 0;
+
+    // Weekly budget = dailyBudget * 7
+    const weeklyBudget = dailyBudget * 7;
+
+    // Total spent this week (you can filter your expenses if needed by date)
+    const totalSpentThisWeek = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+
+    // Savings = weekly budget - total spent
+    const savings = weeklyBudget - totalSpentThisWeek;
+
+    // Percentage used
+    const percentUsed = weeklyBudget > 0 ? Math.min((totalSpentThisWeek / weeklyBudget) * 100, 100) : 0;
+
+    const isOverBudget = totalSpent > dailyBudget;
+
+    const [editingExpenseId, setEditingExpenseId] = useState<number | null>(null)
+
+    const [deleteExpenseId, setDeleteExpenseId] = useState<number | null>(null);
+
+    const handleDelete = (id: number) => {
+        deleteExpense(id); // Call your delete function here
+        setSuccess("Expense deleted successfully");
+        setDeleteExpenseId(null);
+
+        // Hide success message after 3 seconds
+        setTimeout(() => setSuccess(""), 3000);
+    };
 
     return (
         <>
@@ -242,7 +401,12 @@ export default function AppNavigation() {
                                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                             />
                             {isDropdownOpen && (
-                                <div className="absolute right-0 mt-2 w-32 bg-white border rounded-md shadow-lg z-50">
+                                <div className="absolute right-0 mt-2 w-40 bg-white border rounded-md shadow-lg z-50">
+                                    {/* Show user's name */}
+                                    <div className="px-4 py-2 text-sm font-medium text-gray-700 border-b">
+                                        {userName || "User"}
+                                    </div>
+
                                     <button
                                         className="w-full text-left px-4 py-2 hover:bg-gray-100"
                                         onClick={() => setShowLogoutModal(true)}
@@ -251,6 +415,7 @@ export default function AppNavigation() {
                                     </button>
                                 </div>
                             )}
+
                         </div>
                     </div>
                 </div>
@@ -267,22 +432,40 @@ export default function AppNavigation() {
             {/* Cards Section */}
             <div className="max-w-7xl mx-auto px-6 mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Today's Budget Card */}
-                <div className="bg-white p-6 rounded-lg shadow-lg ">
+                <div className="bg-white p-6 rounded-lg shadow-lg">
+                    {/* Header */}
                     <div className="flex items-center gap-2 mb-4">
                         <Wallet className="h-5 w-5 text-black" />
-                        <h2 className="text-xl font-semibold align-middle">Today's Budget</h2>
-                        {/* Right-aligned "+" button */}
-                        <button
-                            onClick={() => setOpen(true)}
-                            className="ml-auto cursor-pointer"
-                        >
-                            <Settings className="h-5 w-5 text-black" />
-                        </button>
+                        <h2 className="text-xl font-semibold">Today's Budget</h2>
+
+                        {/* Right side */}
+                        <div className="ml-auto flex items-center gap-3">
+                            {/* Status Badge */}
+                            <div
+                                className={`flex items-center px-2 py-1 rounded-full ${isOverBudget ? "bg-red-100" : "bg-green-100"
+                                    }`}
+                            >
+                                {isOverBudget ? (
+                                    <TrendingDown className="h-4 w-4 text-red-500" />
+                                ) : (
+                                    <TrendingUp className="h-4 w-4 text-green-500" />
+                                )}
+                                <span
+                                    className={`text-sm font-medium ml-1 ${isOverBudget ? "text-red-500" : "text-green-500"
+                                        }`}
+                                >
+                                    {isOverBudget ? "Overspending" : "On Track"}
+                                </span>
+                            </div>
+
+                            {/* Settings */}
+                            <button onClick={() => setOpen(true)}>
+                                <Settings className="h-5 w-5 text-black" />
+                            </button>
+                        </div>
                     </div>
 
-
-
-                    {/* Budget, Spent, and Remaining on the same line */}
+                    {/* Budget, Spent, Remaining */}
                     <div className="flex justify-between text-lg mb-4">
                         <div>
                             <p className="text-sm text-muted-foreground">BUDGET</p>
@@ -290,39 +473,63 @@ export default function AppNavigation() {
                                 ₱{dailyBudget.toLocaleString()}
                             </p>
                         </div>
+
                         <div>
                             <p className="text-sm text-muted-foreground">SPENT</p>
-                            <p className="font-bold text-2xl">₱100</p>
+                            <p
+                                className={`font-bold text-2xl ${isOverBudget ? "text-red-500" : "text-green-600"
+                                    }`}
+                            >
+                                ₱{totalSpent.toLocaleString()}
+                            </p>
                         </div>
+
                         <div>
                             <p className="text-sm text-muted-foreground">REMAINING</p>
-                            <p className="font-bold text-2xl">₱400</p>
+                            <p
+                                className={`font-bold text-2xl ${remaining < 0 ? "text-red-500" : "text-green-600"
+                                    }`}
+                            >
+                                ₱{remaining.toLocaleString()}
+                            </p>
                         </div>
                     </div>
 
                     {/* Progress */}
-                    <div className="flex justify-between text-lg mb-4">
-                        <div className="flex items-center">
-                            <p className="text-sm text-muted-foreground">Progress</p>
-                        </div>
-                        <div className="flex items-center">
-                            <p className="font-small text-sm">20%</p>
-                        </div>
+                    <div className="flex justify-between text-lg mb-2">
+                        <p className="text-sm text-muted-foreground">Progress</p>
+                        <p
+                            className={`text-sm ${isOverBudget ? "text-red-500" : "text-green-600"
+                                }`}
+                        >
+                            {progressPercent.toFixed(0)}%
+                        </p>
                     </div>
 
-
                     {/* Progress Bar */}
-                    <div className="bg-green-200 h-2 rounded-full">
-                        <div className="bg-green-500 h-full" style={{ width: "20%" }}></div>
+                    <div
+                        className={`h-2 rounded-full ${isOverBudget ? "bg-red-200" : "bg-green-200"
+                            }`}
+                    >
+                        <div
+                            className={`h-full rounded-full ${isOverBudget ? "bg-red-500" : "bg-green-500"
+                                }`}
+                            style={{ width: `${progressPercent}%` }}
+                        />
                     </div>
                 </div>
 
-
                 {/* Weekly Summary Card */}
                 <div className="bg-white p-6 rounded-lg shadow-lg">
-                    <div className="flex items-center gap-2 mb-4">
-                        <CalendarIcon className="h-5 w-5 text-black" />
-                        <h2 className="text-xl font-semibold">Weekly Summary</h2>
+                    {/* Header with title and week range */}
+                    <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2">
+                            <CalendarIcon className="h-5 w-5 text-black" />
+                            <h2 className="text-xl font-semibold">Weekly Summary</h2>
+                        </div>
+                        <span className="text-sm text-muted-foreground">
+                            {getCurrentWeekRange()}
+                        </span>
                     </div>
 
                     {/* Cards Section (Weekly Budget & Savings) */}
@@ -334,8 +541,7 @@ export default function AppNavigation() {
                                     <Banknote className="h-6 w-6 text-muted-foreground" />
                                     <p className="text-sm text-muted-foreground">WEEKLY BUDGET</p>
                                 </div>
-                                {/* Multiply dailyBudget by 7 */}
-                                <p className="font-bold text-3xl">₱{dailyBudget * 7}</p>
+                                <p className="font-bold text-3xl">₱{weeklyBudget.toLocaleString()}</p>
                             </div>
                         </div>
 
@@ -346,7 +552,7 @@ export default function AppNavigation() {
                                     <TrendingUp className="h-6 w-6 text-green-500" />
                                     <p className="text-sm text-muted-foreground">SAVINGS</p>
                                 </div>
-                                <p className="font-bold text-3xl text-green-500">+₱3,400</p>
+                                <p className="font-bold text-3xl text-green-500">₱{savings.toLocaleString()}</p>
                             </div>
                         </div>
                     </div>
@@ -354,18 +560,18 @@ export default function AppNavigation() {
                     {/* Progress Section */}
                     <div className="flex justify-between text-lg mb-4">
                         <div className="flex items-center">
-                            <p className="text-sm text-muted-foreground">Spent: ₱100</p>
+                            <p className="text-sm text-muted-foreground">Spent: ₱{totalSpentThisWeek.toLocaleString()}</p>
                         </div>
                         <div className="flex items-center">
-                            <p className="font-small text-sm">{Math.round((100 / (dailyBudget * 7)) * 100)}% used</p>
+                            <p className="text-sm">{percentUsed.toFixed(0)}% used</p>
                         </div>
                     </div>
 
                     {/* Progress Bar */}
-                    <div className="bg-green-200 h-2 rounded-full mb-4">
+                    <div className="bg-green-200 h-2 mb-4">
                         <div
-                            className="bg-green-500 h-full"
-                            style={{ width: `${Math.min((100 / (dailyBudget * 7)) * 100, 100)}%` }}
+                            className="bg-green-500 h-full rounded-full"
+                            style={{ width: `${percentUsed}%` }}
                         ></div>
                     </div>
                 </div>
@@ -387,7 +593,7 @@ export default function AppNavigation() {
 
                     {/* Add Expense Form */}
                     <div className="bg-white rounded-lg shadow-lg p-6">
-                        <form className="space-y-6" onSubmit={handleSubmit}>
+                        <form className="space-y-6" onSubmit={expenseHandleSubmit}>
                             {/* Amount & Category */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
@@ -439,10 +645,31 @@ export default function AppNavigation() {
                                 />
                             </div>
 
-                            <button type="submit" className="w-full py-2 text-base bg-black text-white rounded-lg">
-                                {loading ? "Adding..." : "Add Expense"}
+                            <button type="submit" className="w-full py-2 bg-black text-white rounded-lg">
+                                {loading
+                                    ? "Saving..."
+                                    : editingExpenseId
+                                        ? "Update Expense"
+                                        : "Add Expense"}
                             </button>
-                            {success && <p className="text-green-500 mt-2">{success}</p>}
+
+                            {editingExpenseId && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setEditingExpenseId(null);
+                                        setAmount("");
+                                        setCategory("🍔 Food");
+                                        setDate(new Date().toISOString().split("T")[0]);
+                                        setNote("");
+                                    }}
+                                    className="w-full py-2 border rounded-lg"
+                                >
+                                    Cancel Edit
+                                </button>
+                            )}
+
+
                         </form>
                     </div>
 
@@ -453,141 +680,191 @@ export default function AppNavigation() {
                             Recent Expenses
                         </h2>
 
-                        {/* Placeholder for no expenses */}
-                        <div className="flex flex-col items-center justify-center h-64">
-                            <Receipt className="h-12 w-12 text-gray-400 mb-4" />
-                            <p className="text-lg font-medium mb-2">No expenses yet</p>
-                            <p className="text-sm text-gray-500">
-                                Add your first expense to get started
-                            </p>
-                        </div>
+                        {expenses.length === 0 ? (
+                            <div className="flex flex-col items-center justify-center h-64">
+                                <Receipt className="h-12 w-12 text-gray-400 mb-4" />
+                                <p className="text-lg font-medium mb-2">No expenses yet</p>
+                                <p className="text-sm text-gray-500">Add your first expense to get started</p>
+                            </div>
+                        ) : (
+                            <div className="space-y-4">
+                                {expenses.map((expense) => (
+                                    <div key={expense.id} className="border rounded-xl">
+                                        <button
+                                            onClick={() => setOpenExpenseId(openExpenseId === expense.id ? null : expense.id)}
+                                            className="w-full flex items-center justify-between px-5 py-4"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-2xl">{getEmoji(expense.category)}</span>
+                                                <span className="text-lg font-medium">{expense.category}</span>
+                                            </div>
 
-                        {/* <div className="space-y-4"> */}
-                        {/* Transportation (Expandable) */}
-                        {/* <div className="border rounded-xl"> */}
-                        {/* Header */}
-                        {/* <button
-                                    onClick={() =>
-                                        setOpenExpenseId(openExpenseId === 1 ? null : 1)
-                                    }
-                                    className="w-full flex items-center justify-between px-5 py-4"
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <span className="text-2xl">🚗</span>
-                                        <span className="text-lg font-medium">Transportation</span>
-                                    </div>
+                                            <div className="flex items-center gap-3">
+                                                <span className="text-lg font-semibold">₱{expense.amount}</span>
+                                                {openExpenseId === expense.id ? (
+                                                    <ChevronUp className="h-5 w-5 text-muted-foreground" />
+                                                ) : (
+                                                    <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                                                )}
+                                            </div>
+                                        </button>
 
-                                    <div className="flex items-center gap-3">
-                                        <span className="text-lg font-semibold">₱220</span>
-                                        {openExpenseId === 1 ? (
-                                            <ChevronUp className="h-5 w-5 text-muted-foreground" />
-                                        ) : (
-                                            <ChevronDown className="h-5 w-5 text-muted-foreground" />
+                                        {openExpenseId === expense.id && (
+                                            <div className="px-5 pb-4 space-y-4">
+                                                {expense.note && (
+                                                    <p className="italic text-muted-foreground">"{expense.note}"</p>
+                                                )}
+                                                <div className="flex items-center justify-between">
+                                                    <span className="px-3 py-1 text-sm rounded-full bg-gray-100">
+                                                        {new Date(expense.date).toLocaleDateString()}
+                                                    </span>
+                                                    <div className="flex gap-4">
+                                                        <Pencil
+                                                            className="h-5 w-5 cursor-pointer hover:text-black"
+                                                            onClick={() => {
+                                                                setEditingExpenseId(expense.id);
+                                                                setAmount(expense.amount.toString());
+                                                                setCategory(expense.category);
+                                                                setDate(expense.date.split("T")[0]);
+                                                                setNote(expense.note || "");
+                                                            }}
+                                                        />
+
+                                                        <Trash2
+                                                            className="h-5 w-5 cursor-pointer text-red-500 hover:text-red-600"
+                                                            onClick={() => setDeleteExpenseId(expense.id)}
+                                                        />
+
+
+                                                    </div>
+                                                </div>
+                                            </div>
                                         )}
                                     </div>
-                                </button> */}
-
-                        {/* Dropdown Content */}
-                        {/* {openExpenseId === 1 && (
-                                    <div className="px-5 pb-4 space-y-4">
-                                        <p className="italic text-muted-foreground">
-                                            "tric balikan, p2p trinoma balikan"
-                                        </p>
-
-                                        <div className="flex items-center justify-between">
-                                            <span className="px-3 py-1 text-sm rounded-full bg-gray-100">
-                                                Thursday, Dec 18
-                                            </span>
-
-                                            <div className="flex gap-4">
-                                                <Pencil className="h-5 w-5 cursor-pointer hover:text-black" />
-                                                <Trash2 className="h-5 w-5 cursor-pointer text-red-500 hover:text-red-600" />
-                                            </div>
-                                        </div>
-                                    </div>
-                                )}
-                            </div> */}
-
-                        {/* Food (Collapsed) */}
-                        {/* <div className="border rounded-xl px-5 py-4 flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <span className="text-2xl">🍔</span>
-                                    <span className="text-lg font-medium">Food</span>
-                                </div>
-                                <div className="flex items-center gap-3">
-                                    <span className="text-lg font-semibold">₱50</span>
-                                    <ChevronDown className="h-5 w-5 text-muted-foreground" />
-                                </div>
+                                ))}
                             </div>
-                        </div> */}
+                        )}
                     </div>
 
-                    {/* Budget Settings Modal */}
-                    {open && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-                            <div className="w-full max-w-md bg-white rounded-xl p-6 shadow-lg relative">
-
-                                {/* Close button */}
-                                <button
-                                    onClick={() => setOpen(false)}
-                                    className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
-                                >
-                                    <X className="h-5 w-5" />
-                                </button>
-
-                                {/* Header */}
-                                <div className="flex items-center gap-2 mb-1">
-                                    <Wallet className="h-6 w-6 text-black" />
-                                    <h2 className="text-2xl font-bold">Budget Settings</h2>
-                                </div>
-
-                                <p className="text-sm text-gray-500 mb-6">
-                                    Set your daily spending limits
-                                </p>
-
-                                {/* Daily Budget */}
-                                <div className="mb-5">
-                                    <label className="flex items-center gap-2 text-sm font-medium mb-2">
-                                        <CalendarIcon className="h-4 w-4" />
-                                        Daily Budget (₱)
-                                    </label>
-
-                                    <input
-                                        type="number"
-                                        value={dailyBudgetInput}
-                                        onChange={(e) => setDailyBudgetInput(e.target.value)}
-                                        className="w-full rounded-lg border px-4 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-black"
-                                        placeholder="0"
-                                    />
-
-
-                                    <p className="mt-2 text-sm text-gray-500">
-                                        Maximum amount you plan to spend each day
-                                    </p>
-                                </div>
-
-                                {/* Save Button */}
-                                <button
-                                    disabled={!dailyBudgetInput || Number(dailyBudgetInput) <= 0}
-                                    onClick={handleUpdateBudget}
-                                    className={`w-full flex items-center justify-center gap-2 rounded-lg py-3 font-semibold
-    ${!dailyBudgetInput || Number(dailyBudgetInput) <= 0
-                                            ? "bg-gray-400 cursor-not-allowed text-white"
-                                            : "bg-black text-white hover:bg-black/80"
-                                        }`}
-                                >
-                                    <Save className="h-4 w-4" />
-                                    Save Changes
-                                </button>
-
-
+                    {/* Success notification */}
+                    {success && (
+                        <div className="fixed top-20 right-5 z-50">
+                            <div className="bg-green-500 text-white px-4 py-2 rounded shadow-lg flex items-center animate-slide-in">
+                                <CircleCheckBig className="inline-block mr-2 h-5 w-5 text-white" />
+                                {success}
                             </div>
                         </div>
                     )}
 
-
                 </div>
             </div>
+
+            {/* delete expense confirmation modal */}
+            {deleteExpenseId && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+                    <div className="bg-white rounded-xl p-6 w-full max-w-sm shadow-lg">
+
+                        <h3 className="text-lg font-semibold mb-2">
+                            Delete Expense?
+                        </h3>
+
+                        <p className="text-sm text-gray-600 mb-6">
+                            This action cannot be undone.
+                        </p>
+
+                        <div className="flex gap-3">
+                            <button
+                                onClick={() => setDeleteExpenseId(null)}
+                                className="w-full py-2 border rounded-lg hover:bg-gray-100"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                onClick={async () => {
+                                    try {
+                                        await deleteExpense(deleteExpenseId); // Delete from backend
+                                        setDeleteExpenseId(null); // Close modal
+                                        await fetchExpenses(); // Refresh expenses list
+
+                                        // Show success toast
+                                        setSuccess("Expense deleted successfully!");
+                                        setTimeout(() => setSuccess(""), 3000);
+                                    } catch (err) {
+                                        console.error(err);
+                                    }
+                                }}
+                                className="w-full py-2 bg-red-500 text-white rounded-lg hover:bg-red-600"
+                            >
+                                Delete
+                            </button>
+
+                        </div>
+                    </div>
+                </div>
+            )}
+
+
+            {/* Budget Settings Modal */}
+            {open && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+                    <div className="w-full max-w-md bg-white rounded-xl p-6 shadow-lg relative">
+
+                        {/* Close button */}
+                        <button
+                            onClick={() => setOpen(false)}
+                            className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+                        >
+                            <X className="h-5 w-5" />
+                        </button>
+
+                        {/* Header */}
+                        <div className="flex items-center gap-2 mb-1">
+                            <Wallet className="h-6 w-6 text-black" />
+                            <h2 className="text-2xl font-bold">Budget Settings</h2>
+                        </div>
+
+                        <p className="text-sm text-gray-500 mb-6">
+                            Set your daily spending limits
+                        </p>
+
+                        {/* Daily Budget */}
+                        <div className="mb-5">
+                            <label className="flex items-center gap-2 text-sm font-medium mb-2">
+                                <CalendarIcon className="h-4 w-4" />
+                                Daily Budget (₱)
+                            </label>
+
+                            <input
+                                type="number"
+                                value={dailyBudgetInput}
+                                onChange={(e) => setDailyBudgetInput(e.target.value)}
+                                className="w-full rounded-lg border px-4 py-3 text-lg focus:outline-none focus:ring-2 focus:ring-black"
+                                placeholder="0"
+                            />
+
+
+                            <p className="mt-2 text-sm text-gray-500">
+                                Maximum amount you plan to spend each day
+                            </p>
+                        </div>
+
+                        {/* Save Button */}
+                        <button
+                            disabled={!dailyBudgetInput || Number(dailyBudgetInput) <= 0}
+                            onClick={handleUpdateBudget}
+                            className={`w-full flex items-center justify-center gap-2 rounded-lg py-3 font-semibold
+                                ${!dailyBudgetInput || Number(dailyBudgetInput) <= 0
+                                    ? "bg-gray-400 cursor-not-allowed text-white"
+                                    : "bg-black text-white hover:bg-black/80"
+                                }`}
+                        >
+                            <Save className="h-4 w-4" />
+                            Save Changes
+                        </button>
+                    </div>
+                </div>
+            )}
 
         </>
     )

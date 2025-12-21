@@ -11,6 +11,8 @@ export interface LoginFormData {
 
 const AUTH_API_URL = "https://localhost:7192/api/Users"
 
+export { AUTH_API_URL };
+
 export const registerUser = async (data: RegisterFormData) => {
     const response = await fetch(`${AUTH_API_URL}api/auth/register`, {
         method: "POST",

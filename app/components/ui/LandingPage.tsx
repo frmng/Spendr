@@ -10,7 +10,7 @@ import { Receipt } from "lucide-react"
 import { Home } from "lucide-react"
 import { Settings } from "lucide-react"
 import { X } from "lucide-react"
-import { CircleCheckBig } from "lucide-react"
+import { CircleCheckBig, ChartPie } from "lucide-react"
 import { useEffect, useState } from "react"
 import { getDailyBudget, updateDailyBudget } from "../../services/budget"
 import { AUTH_API_URL, getUserIdFromToken } from "../../services/auth"
@@ -18,7 +18,9 @@ import { addExpense, updateExpense, deleteExpense } from "../../services/expense
 import type { CreateExpenseData } from "../../services/expense";
 import { getExpenses } from "../../services/expense";
 import type { Expense } from "../../services/expense";
-
+import { ChartContainer, ChartLegend, ChartLegendContent, type ChartConfig } from "./chart"
+import { Button } from "./button"
+import { PieChart, Pie, Cell, Tooltip } from "recharts"
 
 import {
     NavigationMenu,
@@ -27,8 +29,6 @@ import {
     NavigationMenuList,
     navigationMenuTriggerStyle,
 } from "./navigation-menu"
-
-import { Button } from "./button"
 
 export default function AppNavigation() {
     const location = useLocation()
@@ -315,6 +315,43 @@ export default function AppNavigation() {
         setTimeout(() => setSuccess(""), 3000);
     };
 
+    const categoryData = ["Food", "Transport", "Bills", "Shopping", "Other"].map(cat => {
+        const total = expenses
+            .filter(exp => exp.category.includes(cat)) // match emoji+category
+            .reduce((sum, exp) => sum + exp.amount, 0);
+        return { name: cat, value: total };
+    }).filter(d => d.value > 0); // remove empty categories
+    const COLORS = ["#00C49F", "#FFBB28", "#FF8042", "#0088FE", "#AA00FF"];
+
+    const totalCategorySpent = categoryData.reduce(
+        (sum, item) => sum + item.value,
+        0
+    );
+
+    const categoryWithPercent = categoryData.map(cat => ({
+        ...cat,
+        percent:
+            totalCategorySpent > 0
+                ? Math.round((cat.value / totalCategorySpent) * 100)
+                : 0,
+    }));
+
+    const CustomTooltip = ({ active, payload }: any) => {
+        if (active && payload && payload.length) {
+            const { name, value, percent } = payload[0].payload;
+
+            return (
+                <div className="bg-white px-4 py-2 rounded-lg shadow border text-sm">
+                    <p className="font-medium">{name}</p>
+                    <p>Amount: ₱{value.toLocaleString()}</p>
+                    <p>{percent}%</p>
+                </div>
+            );
+        }
+
+        return null;
+    };
+
     return (
         <>
             {/* Logout Success Popup */}
@@ -568,15 +605,83 @@ export default function AppNavigation() {
                     </div>
 
                     {/* Progress Bar */}
-                    <div className="bg-green-200 h-2 mb-4">
+                    <div className="bg-green-200 h-2 rounded-full mb-4">
                         <div
                             className="bg-green-500 h-full rounded-full"
                             style={{ width: `${percentUsed}%` }}
                         ></div>
                     </div>
                 </div>
+            </div>
 
+            {/* Spending by Category Section */}
+            <div className="max-w-7xl mx-auto px-6 mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-white p-6 rounded-lg shadow-lg md:col-span-2">
+                    <h2 className="text-xl font-semibold flex items-center gap-2 mb-6">
+                        <ChartPie className="h-5 w-5 text-black" />
+                        Spending by Category
+                    </h2>
 
+                    <div className="flex flex-col items-center">
+                        {categoryWithPercent.length === 0 ? (
+                            /* EMPTY STATE */
+                            <div className="flex flex-col items-center justify-center h-[320px] text-muted-foreground">
+                                <ChartPie className="h-12 w-12 mb-3 opacity-40" />
+                                <p className="text-lg font-medium">
+                                    No expenses recorded yet
+                                </p>
+                                <p className="text-sm mt-1">
+                                    Add an expense to see your spending breakdown
+                                </p>
+                            </div>
+                        ) : (
+                            <>
+                                {/* Pie Chart */}
+                                <PieChart width={320} height={320}>
+                                    <Pie
+                                        data={categoryWithPercent}
+                                        dataKey="value"
+                                        nameKey="name"
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius={90}
+                                        outerRadius={130}
+                                        paddingAngle={2}
+                                    >
+                                        {categoryWithPercent.map((entry, index) => (
+                                            <Cell
+                                                key={index}
+                                                fill={COLORS[index % COLORS.length]}
+                                            />
+                                        ))}
+                                    </Pie>
+
+                                    <Tooltip content={<CustomTooltip />} />
+                                </PieChart>
+
+                                {/* Legend BELOW the pie */}
+                                <div className="flex flex-wrap justify-center gap-6 mt-4">
+                                    {categoryWithPercent.map((cat, index) => (
+                                        <div
+                                            key={cat.name}
+                                            className="flex items-center gap-2 text-sm font-medium"
+                                            style={{ color: COLORS[index % COLORS.length] }}
+                                        >
+                                            <span
+                                                className="h-3 w-3 rounded-sm"
+                                                style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                                            />
+                                            <span>
+                                                {cat.name} ({cat.percent}%)
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        )}
+                    </div>
+
+                </div>
             </div>
 
             {/* Add Expense Section */}

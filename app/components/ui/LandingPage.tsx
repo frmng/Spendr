@@ -404,7 +404,7 @@ export default function AppNavigation() {
                 <div className="max-w-7xl mx-auto h-full px-6 flex items-center justify-between">
                     {/* Logo (Left) */}
                     <div className="flex items-center gap-2 font-bold text-3xl">
-                        <Wallet className="h-6 w-6 text-black" />
+                        <img src="/spendr_logo.png" alt="Spendr Logo" className="h-8 w-8" />
                         Spendr
                     </div>
 

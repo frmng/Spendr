@@ -9,7 +9,7 @@ import { ChevronDown, ChevronUp, Pencil, Trash2 } from "lucide-react"
 import { Receipt } from "lucide-react"
 import { Home } from "lucide-react"
 import { Settings } from "lucide-react"
-import { X } from "lucide-react"
+import { X, ListFilter } from "lucide-react"
 import { CircleCheckBig, ChartPie } from "lucide-react"
 import { useEffect, useState } from "react"
 import { getDailyBudget, updateDailyBudget } from "../../services/budget"
@@ -351,6 +351,45 @@ export default function AppNavigation() {
 
         return null;
     };
+
+    const [categoryFilter, setCategoryFilter] = useState("All");
+    const [dateFilter, setDateFilter] = useState("all");
+
+    const isWithinDateFilter = (dateStr: string) => {
+        const expenseDate = new Date(dateStr);
+        const now = new Date();
+
+        switch (dateFilter) {
+            case "today":
+                return expenseDate.toDateString() === now.toDateString();
+
+            case "week": {
+                const startOfWeek = new Date(now);
+                startOfWeek.setDate(now.getDate() - now.getDay());
+                startOfWeek.setHours(0, 0, 0, 0);
+                return expenseDate >= startOfWeek;
+            }
+
+            case "month":
+                return (
+                    expenseDate.getMonth() === now.getMonth() &&
+                    expenseDate.getFullYear() === now.getFullYear()
+                );
+
+            default:
+                return true;
+        }
+    };
+
+    const filteredExpenses = expenses.filter(expense => {
+        const categoryMatch =
+            categoryFilter === "All" || expense.category.includes(categoryFilter);
+
+        const dateMatch = isWithinDateFilter(expense.date);
+
+        return categoryMatch && dateMatch;
+    });
+
 
     return (
         <>
@@ -780,32 +819,71 @@ export default function AppNavigation() {
 
                     {/* Recent Expenses */}
                     <div className="bg-white rounded-lg shadow-lg p-6">
-                        <h2 className="text-xl font-semibold flex items-center gap-2 mb-4">
-                            <Receipt className="h-5 w-5 text-black" />
-                            Recent Expenses
-                        </h2>
+                        {/* HEADER + FILTERS INLINE */}
+                        <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
+                            <h2 className="text-xl font-semibold flex items-center gap-2">
+                                <Receipt className="h-5 w-5 text-black" />
+                                Recent Expenses
+                            </h2>
 
-                        {expenses.length === 0 ? (
+                            <div className="flex gap-2">
+                                {/* Category Filter */}
+                                <select
+                                    value={categoryFilter}
+                                    onChange={(e) => setCategoryFilter(e.target.value)}
+                                    className="border rounded-md px-3 py-1 text-sm"
+                                >
+                                    <option value="All">All</option>
+                                    <option value="Food">🍔 Food</option>
+                                    <option value="Transport">🚗 Transport</option>
+                                    <option value="Bills">💡 Bills</option>
+                                    <option value="Shopping">🛍️ Shopping</option>
+                                    <option value="Other">📦 Other</option>
+                                </select>
+
+                                {/* Date Filter */}
+                                <select
+                                    value={dateFilter}
+                                    onChange={(e) => setDateFilter(e.target.value)}
+                                    className="border rounded-md px-3 py-1 text-sm"
+                                >
+                                    <option value="all">All Time</option>
+                                    <option value="today">Today</option>
+                                    <option value="week">This Week</option>
+                                    <option value="month">This Month</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        {filteredExpenses.length === 0 ? (
                             <div className="flex flex-col items-center justify-center h-64">
                                 <Receipt className="h-12 w-12 text-gray-400 mb-4" />
-                                <p className="text-lg font-medium mb-2">No expenses yet</p>
-                                <p className="text-sm text-gray-500">Add your first expense to get started</p>
+                                <p className="text-lg font-medium mb-2">No expenses found</p>
+                                <p className="text-sm text-gray-500">Try changing the filters</p>
                             </div>
                         ) : (
                             <div className="space-y-4">
-                                {expenses.map((expense) => (
+                                {filteredExpenses.map((expense) => (
                                     <div key={expense.id} className="border rounded-xl">
                                         <button
-                                            onClick={() => setOpenExpenseId(openExpenseId === expense.id ? null : expense.id)}
+                                            onClick={() =>
+                                                setOpenExpenseId(openExpenseId === expense.id ? null : expense.id)
+                                            }
                                             className="w-full flex items-center justify-between px-5 py-4"
                                         >
                                             <div className="flex items-center gap-3">
-                                                <span className="text-2xl">{getEmoji(expense.category)}</span>
-                                                <span className="text-lg font-medium">{expense.category}</span>
+                                                <span className="text-2xl">
+                                                    {getEmoji(expense.category)}
+                                                </span>
+                                                <span className="text-lg font-medium">
+                                                    {expense.category}
+                                                </span>
                                             </div>
 
                                             <div className="flex items-center gap-3">
-                                                <span className="text-lg font-semibold">₱{expense.amount}</span>
+                                                <span className="text-lg font-semibold">
+                                                    ₱{expense.amount}
+                                                </span>
                                                 {openExpenseId === expense.id ? (
                                                     <ChevronUp className="h-5 w-5 text-muted-foreground" />
                                                 ) : (
@@ -817,12 +895,16 @@ export default function AppNavigation() {
                                         {openExpenseId === expense.id && (
                                             <div className="px-5 pb-4 space-y-4">
                                                 {expense.note && (
-                                                    <p className="italic text-muted-foreground">"{expense.note}"</p>
+                                                    <p className="italic text-muted-foreground">
+                                                        "{expense.note}"
+                                                    </p>
                                                 )}
+
                                                 <div className="flex items-center justify-between">
                                                     <span className="px-3 py-1 text-sm rounded-full bg-gray-100">
                                                         {new Date(expense.date).toLocaleDateString()}
                                                     </span>
+
                                                     <div className="flex gap-4">
                                                         <Pencil
                                                             className="h-5 w-5 cursor-pointer hover:text-black"
@@ -837,10 +919,10 @@ export default function AppNavigation() {
 
                                                         <Trash2
                                                             className="h-5 w-5 cursor-pointer text-red-500 hover:text-red-600"
-                                                            onClick={() => setDeleteExpenseId(expense.id)}
+                                                            onClick={() =>
+                                                                setDeleteExpenseId(expense.id)
+                                                            }
                                                         />
-
-
                                                     </div>
                                                 </div>
                                             </div>
@@ -850,6 +932,7 @@ export default function AppNavigation() {
                             </div>
                         )}
                     </div>
+
 
                     {/* Success notification */}
                     {success && (
